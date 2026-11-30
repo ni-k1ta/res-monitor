@@ -1,279 +1,194 @@
 # ResMonitor
 
-Стильный плавающий виджет для Windows 11: следит за ресурсами системы, службами и процессами, а также за удалёнными хостами. Всё описывается одним `config.json`, без перезапуска приложения.
+[![Release](https://img.shields.io/github/v/release/ni-k1ta/res-monitor)](https://github.com/ni-k1ta/res-monitor/releases/latest)
+![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-- WPF / .NET 10; из пакетов — только официальный `System.Management` (WMI для Hyper-V), остальное через P/Invoke.
-- Нативный вид Windows 11: DWM-акрил, системные скругления и тень, тёмная тема, системный акцентный цвет.
-- Плитки со спарклайнами, цветовыми статусами и порогами `warn` / `crit`.
-- CPU, RAM, **GPU** (AMD / NVIDIA / Intel: загрузка, VRAM, температура) и диски.
-- Мониторинг серверов **в обход VPN/TUN**: задержка до VPN-сервера, доступность домашнего сервера в LAN, состояние ВМ Hyper-V — одинаково при включённом и выключенном VPN.
-- Прилипание к краям экрана и автоскрытие в тонкую светящуюся «рельсу».
-- Иконка в трее: меню, автозапуск, перезагрузка конфига.
-- Горячая перезагрузка `config.json` и запоминание положения окна.
+A floating desktop widget for Windows 11 that monitors system resources, Windows services, processes, network hosts and Hyper-V virtual machines. Everything is defined in a single `config.json` that is reloaded on the fly.
 
-## Быстрый старт
+## Features
 
-Нужен [.NET 10 SDK](https://dotnet.microsoft.com/download) для сборки (для запуска готового
-exe — .NET 10 Desktop Runtime).
+- **System metrics** — CPU, RAM, disks, network throughput, uptime, with sparklines and `warn` / `crit` thresholds.
+- **GPU** — load, VRAM, temperature, fan speed and power for AMD, NVIDIA and Intel, without vendor SDKs (performance counters + D3DKMT).
+- **Top processes** — per-process CPU / RAM / GPU usage inside the tiles via a single `NtQuerySystemInformation` call.
+- **Network checks** — ICMP, TCP, ARP and HTTP probes with fallback chains.
+- **VPN bypass** — probes can be bound to the physical adapter, so hosts are checked outside a VPN/TUN tunnel (Xray, sing-box, WireGuard, ...) with identical results whether the VPN is on or off.
+- **Throughput check (`flow`)** — detects connections that are cut after a few dozen kilobytes even though ping and TCP succeed.
+- **Hyper-V** — VM state and guest heartbeat via WMI.
+- **Services and processes** — state, memory and CPU; start / stop services from the context menu.
+- **Native Windows 11 look** — DWM acrylic, system rounded corners and shadow, system accent color.
+- **Docking** — snaps to screen edges and auto-hides into a thin rail or collapses into a compact strip.
+- Tray icon, autostart, remembered window position, hot-reloaded configuration.
+
+## Requirements
+
+- Windows 11 22H2 or later (for DWM acrylic; other backdrops work on earlier builds)
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+## Installation
+
+Download the archive from the [latest release](https://github.com/ni-k1ta/res-monitor/releases/latest), extract it and run `ResMonitor.exe`. Edit `config.json` next to the executable to configure tiles.
+
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
-# запуск из исходников
-dotnet run
-
-# сборка одного exe в dist\
-powershell -ExecutionPolicy Bypass -File build.ps1
-.\dist\ResMonitor.exe
+dotnet run                                              # run from source
+powershell -ExecutionPolicy Bypass -File build.ps1      # single-file build to dist\
 ```
 
-## Управление
+`build.ps1` produces a framework-dependent single-file executable. If a git-ignored `config.private.json` exists, it is copied to `dist\` instead of the sample `config.json`.
 
-| Действие | Результат |
+## Usage
+
+| Action | Result |
 | --- | --- |
-| Перетащить за шапку | Двигать виджет; у края экрана — прилипает |
-| Увести курсор от прилипшего виджета | Через `autoHideDelayMs` уезжает в «рельсу»; наведение раскрывает |
-| Двойной клик по шапке | Скрыть в трей |
-| ПКМ по карточке | Меню: показать/скрыть, reload config, открыть config, компактный режим, поведение у краёв (At edges), always on top, автозапуск, стиль, выход |
-| Клик по плитке с `url` | Открыть страницу в браузере по умолчанию (курсор-рука) |
-| ПКМ по плитке | «Copy value», «Open page» (если задан `url`), для служб — Start / Stop service |
-| Двойной клик по плитке | Скопировать значение в буфер обмена |
-| Клик по ▯ в шапке | Поведение у края экрана по кругу: Stay → Hide → Compact (см. [Компактный режим](#компактный-режим)) |
-| Клик по ⤡ в шапке | Свернуть в компактный режим (также ПКМ → Compact mode и меню трея) |
-| Клик по 📌 в шапке | Переключить «поверх всех окон» |
-| ПКМ по шапке → Style | Acrylic / Clear / Solid (смена Acrylic↔Clear перезапускает виджет) |
-| ПКМ по шапке → Background | Ползунок прозрачности фона (сохраняется) |
-| Клик по ⚙ в шапке | Открыть `config.json` |
-| Клик по ✕ в шапке | Скрыть в трей (выход — в меню трея) |
+| Drag the header | Move the widget; snaps to screen edges |
+| Double-click the header | Hide to tray |
+| Right-click the widget | Context menu: reload / open config, compact mode, edge behavior, always on top, autostart, style, background opacity |
+| Click a tile with `url` | Open the URL in the default browser |
+| Right-click a tile | Copy value, open page, start / stop service |
+| Double-click a tile | Copy value to clipboard |
+| Header buttons | Edge behavior (▯), compact mode (⤡), always on top (📌), open config (⚙), hide (✕) |
 
-### Компактный режим
+## Configuration
 
-Вместо карточек — узкая панель с главной величиной каждой плитки: значок, число, полоска загрузки для CPU/RAM/GPU/дисков. Цвет числа показывает статус: красный/жёлтый, если что-то не так; у плиток-состояний (`host`, `vm`, `service`) `on`/`off` всегда окрашены. Подсказка над ячейкой показывает всё, как в полной плитке. Клик по ячейке с `url` открывает страницу, ПКМ — меню плитки, двойной клик — копировать значение.
-
-| Как включить | Что происходит |
-| --- | --- |
-| Кнопка ⤡ в шапке, ПКМ → Compact mode, трей → Compact mode | Виджет остаётся компактным, пока не нажать ⤢ в панели или дважды кликнуть по её пустому месту. Состояние запоминается между запусками |
-| ПКМ → At edges → **Compact** (или кнопка ▯ в шапке) | Виджет, прилипший к любому краю, сворачивается в панель, когда мышь уходит (через `autoHideDelayMs`), и разворачивается при наведении |
-
-Ориентация: у левого/правого края панель вертикальная, у верхнего/нижнего — горизонтальная. Не у края её задаёт кнопка ⟳ в панели (или ПКМ → Compact: vertical / horizontal). Панель перетаскивается за любое пустое место и прилипает к краям так же, как полный виджет.
-
-| Поле `window` | Описание |
-| --- | --- |
-| `edgeMode` | `off` / `hide` / `compact`: что делать у края. Если не задано, берётся `autoHide` (`true` = `hide`). Выбор из меню хранится в `state.json`; если поменять поле в конфиге, приоритет у конфига |
-| `compactOrientation` | `vertical` (по умолчанию) или `horizontal`: ориентация панели вне краёв |
-| `compactExpandDelayMs` | сколько мс держать мышь над панелью у края, прежде чем она развернётся (`0..5000`, по умолчанию `250`, `0` — сразу). Защищает от разворота, когда мышь просто проходит мимо |
-
-| Поле плитки | Описание |
-| --- | --- |
-| `icon` | значок в компактном режиме: код Segoe Fluent Icons (`"E80F"` — дом, `"E705"` — щит) или короткий текст (`"GW"`). По умолчанию — значок по типу; у дисков — буква, а если плиток одного типа несколько (три ВМ), то первые 3 буквы `title` |
-| `compact` | `false` — не показывать плитку в компактном режиме |
-
-### Стили фона
-
-| `backdrop` | Окно | Что делает ползунок Background |
-| --- | --- | --- |
-| `acrylic` | нативное DWM: системные скругления и тень, «матовое стекло» | плотность затемнения поверх размытия; детали за виджетом не видны — это размытие |
-| `clear` | layered-окно, свои скругления, без тени | **настоящая** прозрачность: на 0% виден рабочий стол/окна за виджетом |
-| `solid` | нативное | не влияет — сплошной фон |
-| `mica` / `blur` | экспериментально | — |
-
-Тип окна (нативное ↔ layered) нельзя сменить на лету, поэтому при переключении Acrylic ↔ Clear виджет сам перезапускается (пара секунд). Выбор из меню хранится в `state.json`; если поменять `backdrop` в `config.json`, приоритет у конфига.
-
-## Конфигурация
-
-Файл `config.json` лежит рядом с `ResMonitor.exe` и перечитывается на лету (комментарии `//` и висячие запятые разрешены).
+`config.json` is located next to `ResMonitor.exe` and is reloaded automatically on change. Comments (`//`) and trailing commas are allowed. See the bundled [`config.json`](config.json) for a fully commented example.
 
 ```jsonc
 {
-  "refreshMs": 1000,              // период обновления плиток, 250..60000
-  "log": {
-    "maxSizeKb": 1024,            // предельный размер log.txt; 0 — без ограничения
-    "maxAgeDays": 14,             // срок хранения записей; 0 — хранить всегда
-    "checkIntervalMin": 60        // как часто проверять во время работы, 1..1440
-  },
+  "refreshMs": 1000,
+  "log": { "maxSizeKb": 1024, "maxAgeDays": 14, "checkIntervalMin": 60 },
   "window": {
-    "width": 380,                 // ширина, 260..900
-    "columns": 2,                 // плиток в ряд, 1..4
-    "opacity": 1.0,               // прозрачность окна, 0.4..1
+    "width": 380,
+    "columns": 2,
     "alwaysOnTop": true,
     "snapToEdges": true,
-    "autoHide": true,
-    "autoHideDelayMs": 1400,
-    "accent": "system",           // "system" = акцент Windows, или свой цвет "#7DD3FC"
+    "edgeMode": "hide",           // off | hide | compact
+    "accent": "system",           // or "#7DD3FC"
     "backdrop": "acrylic",        // acrylic | clear | solid | mica | blur
-    "backgroundOpacity": 0.35     // 0 — максимально прозрачно, 1 — сплошной (есть ползунок в ПКМ-меню)
+    "backgroundOpacity": 0.35
   },
   "groups": [
-    { "title": "SYSTEM", "tiles": [ /* ... */ ] }
+    {
+      "title": "SYSTEM",
+      "tiles": [
+        { "type": "cpu", "title": "CPU", "warn": 75, "crit": 90 },
+        { "type": "gpu", "title": "GPU", "target": "nvidia" },
+        { "type": "disk", "title": "C:", "target": "C:" }
+      ]
+    }
   ]
 }
 ```
 
-### Плитки
+### Window options
 
-Общие поля:
-
-| Поле | Описание |
+| Field | Description |
 | --- | --- |
-| `type` | тип плитки (см. ниже) |
-| `title` | подпись |
-| `target` | цель: буква диска, имя службы, процесс, хост, `host:port` или URL |
-| `warn` / `crit` | пороги предупреждения/критического статуса |
-| `expect` | ожидаемое состояние службы (по умолчанию `Running`) |
-| `timeoutMs` | таймаут сетевых проверок |
-| `intervalMs` | свой период опроса плитки (по умолчанию `refreshMs`) |
-| `via` | сетевой путь для `ping`/`tcp`/`host`: `system` (по умолчанию), `physical` (в обход VPN) или имя адаптера (`"Wi-Fi"`) |
-| `probe` | цепочка проверок для `ping`/`tcp`/`host`, первая успешная побеждает: `"icmp, tcp:22, arp"`. Плюс необязательный `flow:443`: это **дополнительная** проверка, а не запасная (см. [Проверка потока](#проверка-потока-flow)) |
-| `flowSni`, `flowPath`, `flowBytes`, `flowStallMs`, `flowIntervalMs` | настройки проверки `flow` |
-| `color` | свой цвет спарклайна, например `#A78BFA` |
-| `url` | страница, которая открывается кликом по плитке и пунктом «Open page» в ПКМ-меню: `"192.168.1.1:8080"` или `"https://..."`. Без схемы подставляется `http://`; открываются только http/https |
-| `top` | для `cpu` / `ram` / `gpu`: сколько строк в списке самых нагружающих процессов внутри плитки, `0..5` (по умолчанию `3`, `0` — выключить) |
+| `refreshMs` | Global refresh interval, `250..60000` ms |
+| `width` / `columns` / `opacity` | Widget width (`260..900`), tiles per row (`1..4`), content opacity (`0.4..1`) |
+| `alwaysOnTop`, `snapToEdges` | Window behavior |
+| `edgeMode` | Behavior when docked: `off`, `hide` (rail), `compact` (strip). Defaults to `autoHide` |
+| `autoHideDelayMs`, `compactExpandDelayMs` | Hide / expand delays |
+| `compactOrientation` | `vertical` or `horizontal` compact strip when not docked |
+| `accent` | `system` or a hex color |
+| `backdrop`, `backgroundOpacity` | Background style and opacity |
 
-Типы:
+### Tile types
 
-| `type` | Что показывает | Единица `warn`/`crit` | `target` |
+| `type` | Shows | `warn`/`crit` unit | `target` |
 | --- | --- | --- | --- |
-| `cpu` | загрузка CPU + график | % (75 / 90) | — |
-| `ram` | занятая память + график | % (80 / 92) | — |
-| `gpu` | загрузка GPU (самый занятый движок, как в диспетчере задач) + график, полоса VRAM, температура | % (90 / 98) | часть имени GPU или индекс; по умолчанию — карта с наибольшей VRAM |
-| `vram` | отдельная плитка видеопамяти (если нужна) | % (85 / 95) | как у `gpu` |
-| `gputemp` | температура GPU, обороты вентилятора, мощность | °C (80 / 90) | как у `gpu` |
-| `disk` | свободно на диске | % занято (85 / 95) | `C:` |
-| `network` | скорость скачивания + график | — | — |
-| `service` | состояние службы Windows | — | `Spooler` |
-| `process` | память и CPU процесса | МБ (—) | `explorer` |
-| `ping` | задержка (по умолчанию ICMP) | мс (80 / 200) | `1.1.1.1` |
-| `tcp` | время TCP-подключения | мс (300 / 900) | `host:443` |
-| `host` | online / offline + задержка в подписи | мс (—) | IP |
-| `vm` | состояние ВМ Hyper-V и heartbeat гостевой ОС | — | имя ВМ из Hyper-V Manager |
-| `http` | код ответа и время | мс (—) | `https://...` |
-| `uptime` | аптайм системы | — | — |
+| `cpu` | CPU load + top processes | % | — |
+| `ram` | Memory usage + top processes | % | — |
+| `gpu` | GPU load, VRAM, temperature + top processes | % | GPU name fragment or index |
+| `vram` | Video memory usage | % | as `gpu` |
+| `gputemp` | GPU temperature, fan, power | °C | as `gpu` |
+| `disk` | Disk usage | % used | `C:` |
+| `network` | Download speed | — | — |
+| `service` | Windows service state | — | service name |
+| `process` | Process memory and CPU | MB | process name |
+| `ping` | Latency | ms | IP / host |
+| `tcp` | TCP connect time | ms | `host:port` |
+| `host` | Online / offline + latency | ms | IP |
+| `vm` | Hyper-V VM state and heartbeat | — | VM name |
+| `http` | Status code and response time | ms | URL |
+| `uptime` | System uptime | — | — |
 
-Примеры:
+### Common tile fields
 
-```jsonc
-{ "type": "service", "title": "SPOOLER", "target": "Spooler", "expect": "Running" }
-{ "type": "process", "title": "EXPLORER", "target": "explorer", "warn": 1200, "crit": 2500 }
-{ "type": "tcp", "title": "NAS:445", "target": "192.168.1.10:445" }
-{ "type": "http", "title": "API", "target": "https://example.com/health", "warn": 400, "crit": 1200 }
-{ "type": "disk", "title": "DISK D:", "target": "D:", "warn": 80, "crit": 92 }
-{ "type": "gpu", "title": "GPU", "target": "nvidia" }
-```
-
-### Топ процессов
-
-Плитки `cpu`, `ram` и `gpu` показывают справа от значения небольшую таблицу самых нагружающих приложений. Процессы с одинаковым именем складываются (все `chrome.exe` — одна строка «chrome»). Обрезанные имена целиком видны во всплывающей подсказке плитки.
-
-| Плитка | Что считается |
+| Field | Description |
 | --- | --- |
-| `cpu` | доля всего процессора (всех ядер), как в диспетчере задач |
-| `ram` | частный рабочий набор (столбец «Память» в диспетчере задач) |
-| `gpu` | загрузка самого занятого движка GPU процессом. Название движка (`3D`, `decode`…) теперь стоит над `%` |
+| `title` | Tile label |
+| `warn` / `crit` | Warning / critical thresholds |
+| `intervalMs` | Per-tile refresh interval |
+| `timeoutMs` | Network check timeout |
+| `expect` | Expected service state (default `Running`) |
+| `via` | Network path for `ping` / `tcp` / `host`: `system` (default), `physical` (bypass VPN) or an adapter name |
+| `probe` | Probe chain, first success wins: e.g. `"icmp, tcp:22, arp"`; optional `flow:<port>` |
+| `flowSni`, `flowPath`, `flowBytes`, `flowStallMs`, `flowIntervalMs` | `flow` check settings |
+| `top` | Number of top processes in `cpu` / `ram` / `gpu` tiles, `0..5` (default `3`) |
+| `url` | Page opened on click (`http`/`https` only) |
+| `color` | Sparkline color |
+| `icon`, `compact` | Compact-mode icon (Segoe Fluent Icons code or short text); `false` hides the tile in compact mode |
 
-Список процессов берётся одним системным вызовом (`NtQuerySystemInformation`), без открытия процессов, поэтому защищённые процессы тоже учитываются, а нагрузка минимальна (меньше 1 мс). Простаивающие процессы (0% CPU/GPU) не показываются.
+### Monitoring hosts outside a VPN
 
-### Серверы в обход VPN
-
-Обычный ping идёт по таблице маршрутов, а VPN/TUN-клиент (Xray, sing-box, v2rayN, Hiddify, WireGuard…) забирает её себе. С `"via": "physical"` проверка привязывается к адресу физического адаптера (для TCP ещё и `IP_UNICAST_IF`) — Windows отправляет пакет мимо туннеля, как `ping -S <локальный IP>`. Поэтому результат одинаковый при включённом и выключенном VPN.
-
-Адаптер выбирается автоматически: сначала тот, в чью подсеть входит цель (LAN, Hyper-V switch), иначе Ethernet/Wi-Fi со шлюзом. TUN/VPN-адаптеры отсеиваются. Можно указать вручную: `"via": "Wi-Fi"`.
+With `"via": "physical"`, probes are bound to the physical adapter's address (and `IP_UNICAST_IF` for TCP), so traffic bypasses the VPN/TUN routing table. The adapter is chosen automatically (matching subnet, otherwise the default Ethernet/Wi-Fi adapter) or can be set explicitly.
 
 ```jsonc
-// VPN-сервер: задержка вне туннеля, ICMP, а если сервер его режет — TCP-подключение к 443
 { "type": "ping", "title": "VPN", "target": "203.0.113.10", "via": "physical",
   "probe": "icmp, tcp:443", "warn": 120, "crit": 250, "intervalMs": 2000 }
 
-// Домашний сервер: online/offline. TCP к SSH, потом ICMP, потом ARP (L2, маршрутизацию не трогает)
 { "type": "host", "title": "HOME", "target": "192.168.1.10", "via": "physical",
   "probe": "tcp:22, icmp, arp", "intervalMs": 3000 }
 ```
 
-Важно:
+Notes:
 
-- **Указывайте IP, а не домен.** В режиме fake-ip DNS имена резолвятся в `198.18.x.x` — плитка подскажет об этом.
-- **TCP через TUN без `via` бессмысленен**: TUN-стек сам принимает соединение, и «пинг» всегда ~0 мс.
-- `tcp:<порт>` с ответом RST (порт закрыт) тоже считается «хост жив».
-- Если в VPN-клиенте включён строгий kill switch (блокировка всего трафика вне туннеля на уровне файрвола), обход не сработает ни у одной программы, кроме самого клиента.
-- ARP может пару минут отвечать из кэша после выключения хоста, поэтому он в цепочке последним.
+- Use IP addresses, not hostnames — with fake-ip DNS, names resolve to `198.18.x.x`.
+- A TCP probe through a TUN interface without `via` always succeeds instantly, as the TUN stack accepts the connection itself.
+- Bypass does not work if the VPN client enforces a firewall-level kill switch.
 
-### Проверка потока (`flow`)
+### Throughput check (`flow`)
 
-Бывает блокировка VPN-серверов, при которой соединение устанавливается и ping проходит, но после ~16–70 КБ данных поток обрывается (порог плавает). `icmp`/`tcp` такое не видят. `flow` проверяет именно это: проходит ли через сервер поток данных.
+Some VPN blocking schemes allow the handshake and ping but cut the stream after ~16–70 KB. The `flow` probe opens a TLS connection to `target:port` with SNI `flowSni` (no certificate validation, no credentials sent), requests `flowPath` and reads until `flowBytes` bytes arrive. Against a Reality server this is proxied to the real donor site, so nothing needs to be configured server-side.
 
 ```jsonc
 { "type": "ping", "title": "VPN", "target": "203.0.113.10", "via": "physical",
-  "probe": "icmp, tcp:443, flow:443", "flowSni": "www.example.com", "flowPath": "/big-page",
-  "warn": 120, "crit": 250, "intervalMs": 2000 }
+  "probe": "icmp, tcp:443, flow:443", "flowSni": "www.example.com", "flowPath": "/big-page" }
 ```
 
-На сервере ничего открывать не нужно. Сервер на Reality клиента с «чужим» SNI просто проксирует на настоящий сайт-донор. Поэтому плитка открывает TCP к `target:порт` тем же путём, что и `tcp` (с учётом `via`), делает TLS-хендшейк с SNI = `flowSni` (ALPN `http/1.1`, сертификат не проверяется, секреты не отправляются), запрашивает `GET flowPath` с `Accept-Encoding: identity` и читает ответ, пока по сокету не придёт `flowBytes` байт. Считаются сырые байты на сокете (вместе с TLS), так что в подписи видно, на каком объёме оборвалось.
-
-Чем `flow` отличается от остальных проб:
-
-- Он **не участвует** в «первая успешная побеждает». Online/offline и задержку по-прежнему определяет цепочка без `flow`, и число в плитке — это задержка первой успешной лёгкой пробы.
-- Запускается только если хост уже признан живым. Если хост offline, `flow` пропускается.
-- Проверка тяжёлая (~150 КБ), поэтому она идёт раз в `flowIntervalMs`, в фоне, не задерживая лёгкие пробы. Между запусками плитка показывает последний результат. До первого результата статус определяют только лёгкие пробы.
-
-| Результат | Когда | Плитка |
+| Field | Default | Description |
 | --- | --- | --- |
-| `OK` | пришло `flowBytes` байт | без изменений, в подписи скорость `flow 2.1 MB/s` |
-| `CUT` | пришло меньше, затем тишина `flowStallMs`, RST, общий таймаут, ошибка TLS/подключения или FIN посреди ответа | **красная** (crit), в подписи `cut at ~33 KB · stall` (`reset`, `timeout`, `tls`, `fin`…), даже если ping/tcp в порядке |
-| `SHORT` | сервер штатно отдал ответ целиком, но он меньше `flowBytes` | жёлтая, `flow response too small, change path` |
+| `flowSni` | — (required) | Donor domain from the Reality config |
+| `flowPath` | `/` | Path on the donor; must return at least `flowBytes` uncompressed |
+| `flowBytes` | `150000` | Bytes required for `OK` |
+| `flowStallMs` | `4000` | Silence considered a cut |
+| `flowIntervalMs` | `30000` | Check interval (min `5000`) |
 
-**`SHORT` не означает блокировку.** Просто `flowPath` на сайте-доноре отдаёт слишком мало, и нужно выбрать другой адрес. Редиректы не выполняются, HTTP-код не важен (404 тоже годится, если страница большая), важен только объём.
-
-| Поле             | По умолчанию    | Описание                                                                                                     |
-| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `flowSni`        | — (обязательно) | домен сайта-донора из настроек Reality (`serverNames`/`dest`). Без него плитка подскажет `flow: set flowSni` |
-| `flowPath`       | `/`             | путь на доноре                                                                                               |
-| `flowBytes`      | `150000`        | сколько байт должно прийти для `OK`                                                                          |
-| `flowStallMs`    | `4000`          | столько мс без данных = обрыв                                                                                |
-| `flowIntervalMs` | `30000`         | период проверки `flow` (минимум 5000)                                                                        |
-| `timeoutMs`      | —               | общий таймаут проверки `flow`: берётся `timeoutMs`, если он больше 3000, иначе 10 с                          |
-
-Как подобрать `flowPath`: нужен адрес на доноре, который отдаёт **не меньше 150 КБ без сжатия**, например главная страница крупного сайта, большая картинка или JS-файл. Проверить можно вне VPN:
-
-```powershell
-curl.exe -s -o NUL -w "%{size_download} bytes, HTTP %{http_code}\n" -H "Accept-Encoding: identity" https://www.example.com/big-page
-```
-
-Если байт меньше 150000, выберите другой путь или уменьшите `flowBytes` (но так, чтобы он был заметно больше порога обрыва, хотя бы 100000). Результаты `CUT`/`SHORT` и смена состояния пишутся в `log.txt` с точным числом байт, это помогает понять, на каком объёме режут.
+`flow` runs in the background only while the host is online and does not affect the latency shown. Results: `OK`; `CUT` (tile turns critical, shows where the stream stopped); `SHORT` (the donor response is too small — choose another `flowPath`).
 
 ### Hyper-V
 
-Плитки `vm` берут состояние напрямую из Hyper-V (WMI `root\virtualization\v2`) — сеть не участвует, VPN ни на что не влияет. Кроме Running/Off/Saved показывается heartbeat гостевой ОС: `Running` + «guest not responding» означает, что ВМ запущена, но система внутри зависла.
-
-Нужны права: пользователь должен состоять в локальной группе **Hyper-V Administrators** (или запуск от администратора). Без действующих прав Hyper-V не выдаёт ошибку, а просто возвращает пустой список — плитка тогда пишет «no VMs». Членство в группе вступает в силу только после выхода из системы и повторного входа. Если ВМ видны, но имя не совпадает, плитка покажет список доступных имён.
-Добавить себя (один раз, от администратора, затем перелогиниться):
+`vm` tiles read state from WMI (`root\virtualization\v2`), independent of networking. The user must be a member of the local **Hyper-V Administrators** group (sign out and back in after adding):
 
 ```powershell
 Add-LocalGroupMember -SID "S-1-5-32-578" -Member $env:USERNAME
 ```
 
-### GPU
+## Files
 
-Без SDK вендоров: загрузка и VRAM — из счётчиков `GPU Engine` / `GPU Adapter Memory` (как в диспетчере задач), объём VRAM, температура, вентилятор и мощность — через D3DKMT (WDDM 2.5+). Работает одинаково для AMD и NVIDIA, так что после замены карты конфиг менять не нужно. Если драйвер не отдаёт датчик температуры, она просто не показывается.
-
-## Файлы
-
-| Путь | Назначение |
+| Path | Purpose |
 | --- | --- |
-| `config.json` (рядом с exe) | плитки и настройки окна |
-| `%APPDATA%\ResMonitor\state.json` | положение, ширина, док-сторона, переключатели |
-| `%APPDATA%\ResMonitor\log.txt` | ошибки и диагностика |
+| `config.json` (next to the exe) | Tiles and window settings |
+| `%APPDATA%\ResMonitor\state.json` | Window position, docking side, toggles |
+| `%APPDATA%\ResMonitor\log.txt` | Errors and diagnostics (size / age limited by the `log` section) |
 
-### Лог
+Autostart is registered under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-Размер и срок хранения `log.txt` задаются в секции `log` конфига. Проверка идёт при запуске, при изменении `config.json` и затем раз в `checkIntervalMin` минут, в фоне:
+## License
 
-- записи старше `maxAgeDays` удаляются;
-- если файл больше `maxSizeKb`, удаляются самые старые записи, пока не останется ~75% лимита (запас, чтобы не переписывать файл при каждой проверке);
-- если между проверками лог резко разрастается (например, поток ошибок) и превышает лимит в 1,5 раза, чистка запускается сразу;
-- многострочные записи (стектрейсы) удаляются целиком вместе со своей записью;
-- о каждой чистке в лог добавляется строка `Log cleanup (...)`: сколько было, сколько стало.
-
-## Заметки
-
-- Start/Stop служб может требовать запуска от администратора — при отказе появится уведомление в трее.
-- Акрил DWM требует Windows 11 22H2+. Если в Windows отключены эффекты прозрачности, фон будет сплошным. Если акрил у неактивного окна становится плоским, поставьте `"backdrop": "blur"`.
-- Автозапуск прописывается в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
-- Иконка приложения генерируется скриптом `tools\make-icon.ps1` (запускать при необходимости).
-- Проект собирается как framework-dependent single-file: маленький exe, нужен .NET 10 Desktop Runtime.
+[MIT](LICENSE)
