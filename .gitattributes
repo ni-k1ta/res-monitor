@@ -1,0 +1,6 @@
+# Normalize line endings; Windows-only project, keep CRLF in the working tree
+* text=auto eol=crlf
+
+*.ico binary
+*.png binary
+*.exe binary

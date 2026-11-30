@@ -1,0 +1,76 @@
+{
+  // How often every tile is refreshed (milliseconds, 250..60000). Tiles may override with "intervalMs".
+  "refreshMs": 1000,
+
+  // %APPDATA%\ResMonitor\log.txt retention: checked at startup, on config change and every checkIntervalMin.
+  "log": {
+    "maxSizeKb": 1024,     // over this the oldest entries are dropped (down to ~75%); 0 = no limit
+    "maxAgeDays": 7,      // entries older than this are removed; 0 = keep forever
+    "checkIntervalMin": 60 // 1..1440
+  },
+
+  "window": {
+    "width": 380,          // widget width in DIPs (260..900)
+    "columns": 2,          // tiles per row: 1..4
+    "opacity": 1.0,        // content opacity: 0.4..1
+    "alwaysOnTop": true,
+    "snapToEdges": true,   // snap to screen edges while dragging
+    "autoHide": true,      // slide into a thin rail when docked to left/right edge
+    // At screen edges: "off" | "hide" (rail, left/right) | "compact" (strip of values, any edge).
+    // Overrides autoHide; also switchable from the header button / right-click menu → At edges.
+    // "edgeMode": "compact",
+    // "compactOrientation": "vertical",  // compact layout away from edges (rotate button switches it)
+    "compactExpandDelayMs": 250,  // edgeMode "compact": hover this long before the strip expands (0..5000, 0 = at once)
+    "autoHideDelayMs": 1400,
+    "accent": "system",    // "system" = Windows accent color, or a hex like "#7DD3FC"
+    // acrylic = native frosted glass (blurred, details behind are not readable)
+    // clear   = truly see-through window, "backgroundOpacity" sets how much
+    // solid | mica | blur (experimental). Also switchable from the right-click menu → Style.
+    "backdrop": "acrylic",
+    "backgroundOpacity": 0.35 // 0 = most see-through, 1 = solid (right-click menu → Background)
+  },
+
+  "groups": [
+    {
+      "title": "SYSTEM",
+      "tiles": [
+        // cpu / ram / gpu show the top processes inside the tile: "top": 0..5 (default 3, 0 = off).
+        { "type": "cpu", "title": "CPU", "warn": 75, "crit": 90 },
+        { "type": "ram", "title": "RAM", "warn": 80, "crit": 92 },
+        { "type": "gpu", "title": "GPU" },                       // load + chart, VRAM bar, temperature
+        { "type": "network", "title": "NETWORK" },
+        { "type": "disk", "title": "DISK C:", "target": "C:", "warn": 85, "crit": 95, "intervalMs": 10000 }
+      ]
+    },
+    {
+      "title": "SERVERS",
+      "tiles": [
+        // VPN server latency measured OUTSIDE the tunnel (works with the VPN on and off).
+        // Use the server's IP: with fake-ip DNS hostnames resolve to 198.18.x.x.
+        {
+          "type": "ping", "title": "VPN", "target": "203.0.113.10",
+          "via": "physical", "probe": "icmp, tcp:443, flow:443", "flowSni": "www.example.com", "flowPath": "/big-page", "flowBytes": 150000, "flowIntervalMs": 30000,
+          "warn": 120, "crit": 250, "intervalMs": 2000,
+          "url": "https://panel.example.com/",   // left click / menu → open page
+          "icon": "E705"   // compact mode label: Segoe Fluent Icons code (shield) or short text
+        },
+        // Home server on the LAN: up / down, bypassing the VPN.
+        {
+          "type": "host", "title": "HOME", "target": "192.168.1.10",
+          "via": "physical", "probe": "tcp:22, icmp, arp",
+          "intervalMs": 3000,
+          "url": "192.168.1.1:8080",   // http:// is added automatically
+          "icon": "E80F"               // house
+        }
+      ]
+    },
+    {
+      "title": "HYPER-V",
+      "tiles": [
+        // "target" = VM name exactly as in Hyper-V Manager.
+        { "type": "vm", "title": "VM1", "target": "vm1", "intervalMs": 2000 },
+        { "type": "vm", "title": "VM2", "target": "vm2", "intervalMs": 2000 }
+      ]
+    }
+  ]
+}
