@@ -217,7 +217,7 @@
             <Setter Property="Margin" Value="1" />
             <Setter Property="Width" Value="58" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
+                <DataTrigger Binding="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
                     <Setter Property="Width" Value="Auto" />
                     <Setter Property="MinWidth" Value="52" />
                     <Setter Property="Padding" Value="7,4,8,4" />
@@ -234,7 +234,7 @@
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,0,3" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
+                <DataTrigger Binding="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
                     <Setter Property="Margin" Value="0,0,7,0" />
                     <Setter Property="MinWidth" Value="15" />
                 </DataTrigger>
@@ -246,7 +246,7 @@
             <Setter Property="Height" Value="1" />
             <Setter Property="Margin" Value="9,3,9,3" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
+                <DataTrigger Binding="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" Value="Horizontal">
                     <Setter Property="Height" Value="Auto" />
                     <Setter Property="Width" Value="1" />
                     <Setter Property="Margin" Value="3,7,3,7" />
@@ -263,7 +263,7 @@
                     Cursor="{Binding Cursor}"
                     ToolTip="{Binding Tip}"
                     ToolTipService.InitialShowDelay="400">
-                <StackPanel Orientation="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}"
+                <StackPanel Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource CompactLabelText}" Text="{Binding CompactLabel}"
                                FontFamily="{Binding CompactLabelFont}" FontSize="{Binding CompactLabelSize}"
@@ -286,12 +286,12 @@
         </DataTemplate>
 
         <DataTemplate x:Key="CompactGroupTemplate">
-            <StackPanel Orientation="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}">
+            <StackPanel Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}">
                 <Border Style="{StaticResource CompactSeparator}" />
                 <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource CompactCellTemplate}" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Orientation="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <StackPanel Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
@@ -299,16 +299,20 @@
         </DataTemplate>
 
         <DataTemplate x:Key="GroupTemplate">
-            <StackPanel>
-                <TextBlock Text="{Binding Title}" Style="{StaticResource GroupLabel}" Margin="6,10,6,3" />
+            <!-- DockPanel, not StackPanel: side by side (horizontal layout) every group gets the full
+                 height, so the tiles of shorter groups stretch and all groups end on one line. -->
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Style="{StaticResource GroupLabel}" Margin="6,10,6,3" />
                 <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource TileTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <controls:TileGrid Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                            <controls:TileGrid Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                               Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                               CellWidth="{Binding TileCellWidth, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
-            </StackPanel>
+            </DockPanel>
         </DataTemplate>
     </Window.Resources>
 
@@ -329,6 +333,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -359,13 +364,15 @@
 
                     <Button x:Name="AutoHideButton" Grid.Column="3" Style="{StaticResource IconButton}"
                             Content="&#xE90D;" ToolTip="At screen edges" Click="AutoHide_Click" />
-                    <Button x:Name="CompactButton" Grid.Column="4" Style="{StaticResource IconButton}"
+                    <Button Grid.Column="4" Style="{StaticResource IconButton}"
+                            Content="&#xE7AD;" ToolTip="Vertical / horizontal layout" Click="Rotate_Click" />
+                    <Button x:Name="CompactButton" Grid.Column="5" Style="{StaticResource IconButton}"
                             Content="&#xE73F;" ToolTip="Compact mode" Click="Compact_Click" />
-                    <Button x:Name="PinButton" Grid.Column="5" Style="{StaticResource IconButton}"
+                    <Button x:Name="PinButton" Grid.Column="6" Style="{StaticResource IconButton}"
                             Content="&#xE840;" ToolTip="Always on top" Click="Pin_Click" />
-                    <Button Grid.Column="6" Style="{StaticResource IconButton}"
+                    <Button Grid.Column="7" Style="{StaticResource IconButton}"
                             Content="&#xE713;" ToolTip="Open config.json" Click="Config_Click" />
-                    <Button Grid.Column="7" Style="{StaticResource IconButton}" FontSize="10"
+                    <Button Grid.Column="8" Style="{StaticResource IconButton}" FontSize="10"
                             Content="&#xE8BB;" ToolTip="Hide to tray" Click="Hide_Click" />
                 </Grid>
 
@@ -373,8 +380,15 @@
                               VerticalScrollBarVisibility="Hidden"
                               HorizontalScrollBarVisibility="Disabled"
                               Focusable="False">
+                    <!-- Vertical: groups stacked, tiles in rows. Horizontal: the same transposed. -->
                     <ItemsControl ItemsSource="{Binding Groups}" Margin="9,0,9,10"
-                                  ItemTemplate="{StaticResource GroupTemplate}" />
+                                  ItemTemplate="{StaticResource GroupTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
                 </ScrollViewer>
             </Grid>
 
@@ -382,7 +396,7 @@
                  empty part to expand. Vertical at left/right edges, horizontal at top/bottom. -->
             <Border x:Name="CompactView" Visibility="Collapsed" Background="Transparent" Padding="3"
                     MouseLeftButtonDown="CompactView_MouseLeftButtonDown">
-                <StackPanel Orientation="{Binding CompactOrientation}">
+                <StackPanel Orientation="{Binding LayoutOrientation}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Margin="2" ToolTip="Drag to move · double-click to expand">
                         <Ellipse Width="7" Height="7" Margin="5,0,5,0" VerticalAlignment="Center"
@@ -390,7 +404,7 @@
                         <Button Style="{StaticResource CompactButton}" Content="&#xE740;"
                                 ToolTip="Expand" Click="CompactExpand_Click" />
                         <Button Style="{StaticResource CompactButton}" Content="&#xE7AD;"
-                                ToolTip="Vertical / horizontal" Click="CompactRotate_Click"
+                                ToolTip="Vertical / horizontal" Click="Rotate_Click"
                                 Visibility="{Binding RotateVisibility}" />
                     </StackPanel>
 
@@ -398,7 +412,7 @@
                                   ItemTemplate="{StaticResource CompactGroupTemplate}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="{Binding CompactOrientation, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <StackPanel Orientation="{Binding LayoutOrientation, RelativeSource={RelativeSource AncestorType=Window}}" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>

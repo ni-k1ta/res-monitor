@@ -19,6 +19,7 @@ A floating desktop widget for Windows 11 that monitors system resources, Windows
 - **Services and processes** — state, memory and CPU; start / stop services from the context menu.
 - **Native Windows 11 look** — DWM acrylic, system rounded corners and shadow, system accent color.
 - **Docking** — snaps to screen edges and auto-hides into a thin rail or collapses into a compact strip.
+- **Vertical or horizontal layout** — for the full widget and the compact strip alike; collapsing at an edge picks the edge's orientation.
 - Tray icon, autostart, remembered window position, hot-reloaded configuration.
 
 ## Requirements
@@ -51,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1      # single-file build to d
 | Click a tile with `url` | Open the URL in the default browser |
 | Right-click a tile | Copy value, open page, start / stop service |
 | Double-click a tile | Copy value to clipboard |
-| Header buttons | Edge behavior (▯), compact mode (⤡), always on top (📌), open config (⚙), hide (✕) |
+| Header buttons | Edge behavior (▯), vertical / horizontal layout (⟳), compact mode (⤡), always on top (📌), open config (⚙), hide (✕) |
 
 ## Configuration
 
@@ -93,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1      # single-file build to d
 | `alwaysOnTop`, `snapToEdges` | Window behavior |
 | `edgeMode` | Behavior when docked: `off`, `hide` (rail), `compact` (strip). Defaults to `autoHide` |
 | `autoHideDelayMs`, `compactExpandDelayMs` | Hide / expand delays |
-| `compactOrientation` | `vertical` or `horizontal` compact strip when not docked |
+| `orientation` | `vertical` or `horizontal` layout of the widget and the compact strip (older name: `compactOrientation`). Horizontal is the vertical layout transposed: groups side by side, `columns` becomes rows. When the widget collapses at an edge it takes the edge's orientation (left/right: vertical, top/bottom: horizontal) and expands in it; docking an expanded widget keeps its layout until it collapses |
 | `accent` | `system` or a hex color |
 | `backdrop`, `backgroundOpacity` | Background style and opacity |
 

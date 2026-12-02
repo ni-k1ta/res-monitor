@@ -15,9 +15,11 @@ public partial class App : Application
     private TrayService? _tray;
     private string _fileBackdrop = "";
     private string _fileEdgeMode = "";
-    private string _fileCompactOrientation = "";
+    private string _fileOrientation = "";
 
     private static string FileEdgeKey(WindowConfig w) => $"{w.EdgeMode?.Trim().ToLowerInvariant()}|{w.AutoHide}";
+
+    private static string FileOrientationKey(WindowConfig w) => (w.Orientation ?? w.CompactOrientation ?? "").Trim().ToLowerInvariant();
 
     public AppConfig Config { get; private set; } = new();
     public WidgetState State { get; private set; } = new();
@@ -46,8 +48,9 @@ public partial class App : Application
         Log.Configure(Config.Log);
         _fileBackdrop = Config.Window.Backdrop;
         _fileEdgeMode = FileEdgeKey(Config.Window);
-        _fileCompactOrientation = Config.Window.CompactOrientation ?? "";
+        _fileOrientation = FileOrientationKey(Config.Window);
         State = StateService.Load();
+        if (string.IsNullOrWhiteSpace(State.Orientation)) State.Orientation = State.CompactOrientation; // older state.json
         ApplyOverrides();
 
         Engine = new MonitorEngine(Dispatcher);
@@ -69,7 +72,7 @@ public partial class App : Application
         if (State.AlwaysOnTop.HasValue) Config.Window.AlwaysOnTop = State.AlwaysOnTop.Value;
         if (State.AutoHide.HasValue) Config.Window.AutoHide = State.AutoHide.Value;
         if (EdgeModes.Parse(State.EdgeMode) is { } edgeMode) Config.Window.EdgeMode = EdgeModes.Name(edgeMode);
-        if (!string.IsNullOrWhiteSpace(State.CompactOrientation)) Config.Window.CompactOrientation = State.CompactOrientation;
+        if (!string.IsNullOrWhiteSpace(State.Orientation)) Config.Window.Orientation = State.Orientation;
         if (State.BackgroundOpacity.HasValue) Config.Window.BackgroundOpacity = State.BackgroundOpacity.Value;
         if (!string.IsNullOrWhiteSpace(State.Backdrop)) Config.Window.Backdrop = State.Backdrop;
     }
@@ -156,10 +159,11 @@ public partial class App : Application
             _fileEdgeMode = fileEdge;
         }
 
-        if (!string.Equals(Config.Window.CompactOrientation ?? "", _fileCompactOrientation, StringComparison.OrdinalIgnoreCase))
+        var fileOrientation = FileOrientationKey(Config.Window);
+        if (fileOrientation != _fileOrientation)
         {
-            State.CompactOrientation = null;
-            _fileCompactOrientation = Config.Window.CompactOrientation ?? "";
+            State.Orientation = null;
+            _fileOrientation = fileOrientation;
         }
 
         ApplyOverrides();
@@ -223,13 +227,13 @@ public partial class App : Application
         _tray?.RefreshChecks();
     }
 
-    /// <summary>Compact layout used when the widget is not docked to an edge.</summary>
-    public void SetCompactOrientation(System.Windows.Controls.Orientation orientation)
+    /// <summary>Vertical / horizontal layout of the widget and the compact strip (rotate button, menu).</summary>
+    public void SetOrientation(System.Windows.Controls.Orientation orientation)
     {
-        var name = orientation == System.Windows.Controls.Orientation.Horizontal ? "horizontal" : "vertical";
-        Config.Window.CompactOrientation = name;
-        State.CompactOrientation = name;
-        Shell.SetFloatOrientation(orientation);
+        var name = ResMonitor.MainWindow.OrientationName(orientation);
+        Config.Window.Orientation = name;
+        State.Orientation = name;
+        Shell.SetOrientation(orientation);
         SaveState();
     }
 

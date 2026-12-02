@@ -40,9 +40,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     // EdgeMode.Compact when the docked widget loses the mouse (expands again on hover).
     private bool _compact;
     private bool _compactPinned;
-    private Orientation _floatOrientation = Orientation.Vertical;
     private readonly DispatcherTimer _expandTimer;
     private bool _animating;
+    private bool _dragging;
+
+    // One layout orientation for both the compact strip and the full widget (rotate button).
+    // Collapsing at an edge switches it to the edge's orientation (left/right → vertical,
+    // top/bottom → horizontal), so the widget expands again in that orientation; docking a full
+    // widget does not change it on the spot.
+    private Orientation _orientation = Orientation.Vertical;
+    private string? _configOrientation;
     private IntPtr _hwnd;
     private BackdropKind _backdrop = BackdropKind.Acrylic;
     private Brush _accentBrush = new SolidColorBrush(Theme.FallbackAccent);
@@ -90,15 +97,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _expandTimer.Tick += (_, _) =>
         {
             _expandTimer.Stop();
-            if (IsCursorOver() && _compact && !_compactPinned)
+            if (IsCursorOver() && _compact && !_compactPinned && !IsDragging)
                 ExitCompact();
         };
 
         SizeChanged += (_, _) =>
         {
             // Keep the docked side anchored when the content changes size (compact ↔ full, bottom/right edges).
-            if (!_hidden && !_animating && _dock != DockSide.None && IsLoaded)
-                ApplyDock(_dock);
+            // A floating widget that grew (e.g. rotated to horizontal) is pulled back inside the screen.
+            if (_hidden || _animating || _dragging || !IsLoaded) return;
+            if (_dock != DockSide.None) ApplyDock(_dock);
+            else KeepOnScreen();
         };
 
         _engine.SummaryChanged += OnSummaryChanged;
@@ -121,24 +130,57 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public bool IsCompact => _compactPinned;
     public bool IsPinned => Topmost;
 
-    /// <summary>Docked left/right → vertical, top/bottom → horizontal, floating → user's choice.</summary>
-    public Orientation CompactOrientation => _dock switch
+    /// <summary>Orientation of both the compact strip and the full widget.</summary>
+    public Orientation LayoutOrientation => _orientation;
+
+    /// <summary>Compact strip at an edge: the edge dictates the orientation, so no rotate button there.</summary>
+    public Visibility RotateVisibility => _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Horizontal full widget: width of one tile column (same as a tile in the vertical layout).</summary>
+    public double TileCellWidth => (_expandedWidth - 18) / Math.Max(1, Columns);
+
+    private static Orientation? EdgeOrientation(DockSide side) => side switch
     {
         DockSide.Left or DockSide.Right => Orientation.Vertical,
         DockSide.Top or DockSide.Bottom => Orientation.Horizontal,
-        _ => _floatOrientation
+        _ => null
     };
-
-    /// <summary>The rotate button only makes sense when the orientation isn't dictated by an edge.</summary>
-    public Visibility RotateVisibility => _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
-
-    public Orientation FloatOrientation => _floatOrientation;
 
     private void RaiseCompactLayout()
     {
-        Raise(nameof(CompactOrientation));
+        Raise(nameof(LayoutOrientation));
         Raise(nameof(RotateVisibility));
     }
+
+    /// <summary>Changes the layout orientation without moving the window (callers re-dock).</summary>
+    private bool SetLayoutOrientation(Orientation orientation)
+    {
+        if (orientation == _orientation) return false;
+        _orientation = orientation;
+        if (!_compact && !_hidden) ApplyExpandedSize();
+        RaiseCompactLayout();
+        return true;
+    }
+
+    /// <summary>
+    /// Full widget size mode: vertical has the configured width and grows in height; horizontal
+    /// sizes to its content both ways (tile columns are <see cref="TileCellWidth"/> wide).
+    /// </summary>
+    private void ApplyExpandedSize()
+    {
+        if (_orientation == Orientation.Horizontal)
+        {
+            SizeToContent = SizeToContent.WidthAndHeight;
+        }
+        else
+        {
+            SizeToContent = SizeToContent.Height;
+            Width = _expandedWidth;
+        }
+    }
+
+    /// <summary>A drag is in progress (DragMove loop running or the left button still held).</summary>
+    private bool IsDragging => _dragging || Mouse.LeftButton == MouseButtonState.Pressed;
 
     private double CurrentWidth => ActualWidth > 0 ? ActualWidth : Width;
     private double CurrentHeight => ActualHeight > 0 ? ActualHeight : Height;
@@ -179,10 +221,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Layers.Opacity = Math.Clamp(config.Window.Opacity, 0.4, 1);
         _expandedWidth = Math.Clamp(config.Window.Width, 260, 900);
 
-        if (ParseOrientation(config.Window.CompactOrientation) is { } orientation && orientation != _floatOrientation)
+        // Only a changed setting is applied: the orientation also changes at edges, and an unrelated
+        // reload (or a style switch) must not flip it back.
+        var configOrientation = config.Window.Orientation ?? config.Window.CompactOrientation;
+        if (!string.Equals(configOrientation, _configOrientation, StringComparison.OrdinalIgnoreCase))
         {
-            _floatOrientation = orientation;
-            RaiseCompactLayout();
+            _configOrientation = configOrientation;
+            if (ParseOrientation(configOrientation) is { } orientation && SetLayoutOrientation(orientation) && IsLoaded)
+                ReDockSoon();
         }
 
         _expandTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(config.Window.CompactExpandDelayMs, 0, 5000));
@@ -193,8 +239,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         else
             _edgeMode = edgeMode;
 
+        Raise(nameof(TileCellWidth));
         if (!_hidden && !_compact)
-            Width = _expandedWidth;
+            ApplyExpandedSize();
 
         var accent = Theme.ResolveAccent(config.Window.Accent);
         var accentBrush = new SolidColorBrush(accent);
@@ -302,8 +349,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (state.AlwaysOnTop.HasValue) Topmost = state.AlwaysOnTop.Value;
 
+        Raise(nameof(TileCellWidth));
         if (!_hidden && !_compact)
-            Width = _expandedWidth;
+            ApplyExpandedSize();
 
         RaiseCompactLayout();
         UpdatePinVisual();
@@ -318,7 +366,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         state.EdgeMode = EdgeModes.Name(_edgeMode);
         state.AutoHide = _edgeMode != EdgeMode.Off; // for older builds
         state.Compact = _compactPinned;
-        state.CompactOrientation = _floatOrientation == Orientation.Horizontal ? "horizontal" : "vertical";
+        state.Orientation = OrientationName(_orientation);
+        state.CompactOrientation = null; // replaced by Orientation
 
         if (_hidden && _dock is DockSide.Left or DockSide.Right)
         {
@@ -373,6 +422,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         CompactButton.Foreground = _compactPinned ? _accentBrush : muted;
     }
+
+    public static string OrientationName(Orientation orientation)
+        => orientation == Orientation.Horizontal ? "horizontal" : "vertical";
 
     private static Orientation? ParseOrientation(string? value) => value?.Trim().ToLowerInvariant() switch
     {
@@ -451,6 +503,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void DragWidget()
     {
+        // Hovering a compact strip at an edge expands it after a delay; never in the middle of a drag
+        // (the window would grow while it is being moved). After the drop it waits for a new hover.
+        _expandTimer.Stop();
+        _dragging = true;
         try
         {
             DragMove();
@@ -458,6 +514,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         catch
         {
             // DragMove can throw if the button was released early.
+        }
+        finally
+        {
+            _dragging = false;
         }
 
         _dock = DockSide.None;
@@ -522,7 +582,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         if (changed)
+        {
+            // A compact strip takes the orientation of its new edge at once; a full widget keeps
+            // its layout until it collapses (no flipping while it is being docked).
+            if (_compact && EdgeOrientation(side) is { } edge && SetLayoutOrientation(edge))
+                ReDockSoon();
             RaiseCompactLayout();
+        }
     }
 
     /// <summary>Floating window after a size change: pull it back inside the work area.</summary>
@@ -602,6 +668,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         _hidden = true;
 
+        // A horizontal widget sizes its width to content; the slide animates Width, so fix it first.
+        if (SizeToContent != SizeToContent.Height)
+        {
+            var width = CurrentWidth;
+            SizeToContent = SizeToContent.Height;
+            Width = width;
+        }
+
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(130));
         fade.Completed += (_, _) =>
         {
@@ -609,6 +683,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Card.Visibility = Visibility.Collapsed;
             Rail.Visibility = Visibility.Visible;
             Dwm.SetSmallCorners(_hwnd, true);
+
+            // Rails are on left/right edges: the widget comes back vertical. Switched while the
+            // card is invisible, so the relayout isn't seen.
+            if (EdgeOrientation(_dock) is { } edge && SetLayoutOrientation(edge))
+                _app.SaveState();
         };
         Card.BeginAnimation(OpacityProperty, fade);
 
@@ -637,7 +716,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ? wa.Right + ShadowMargin - _expandedWidth
             : wa.Left - ShadowMargin;
 
-        AnimateWindow(targetLeft, _expandedWidth);
+        AnimateWindow(targetLeft, _expandedWidth, () =>
+        {
+            if (_orientation == Orientation.Horizontal && !_hidden && !_compact)
+            {
+                ApplyExpandedSize();
+                ReDockSoon();
+            }
+        });
         _app.SaveState();
     }
 
@@ -680,7 +766,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             ShowFromRail();
         }
-        else if (_compact && !_compactPinned)
+        else if (_compact && !_compactPinned && !IsDragging)
         {
             _expandTimer.Stop();
             if (_expandTimer.Interval <= TimeSpan.Zero)
@@ -710,6 +796,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _hideTimer.Stop();
         _expandTimer.Stop();
         if (pinned) _compactPinned = true;
+
+        // At an edge the strip follows the edge; the full widget will come back the same way.
+        if (EdgeOrientation(_dock) is { } edge)
+            SetLayoutOrientation(edge);
 
         if (_hidden)
         {
@@ -750,17 +840,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _compact = false;
         CompactView.Visibility = Visibility.Collapsed;
         Body.Visibility = Visibility.Visible;
-        SizeToContent = SizeToContent.Height;
-        Width = _expandedWidth;
+        ApplyExpandedSize();
         Body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
         ReDockSoon();
     }
 
-    public void SetFloatOrientation(Orientation orientation)
+    /// <summary>Rotate button / menu: switches the strip and the full widget alike.</summary>
+    public void SetOrientation(Orientation orientation)
     {
-        _floatOrientation = orientation;
-        RaiseCompactLayout();
-        if (_compact) ReDockSoon();
+        if (SetLayoutOrientation(orientation))
+            ReDockSoon();
     }
 
     private void CompactView_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -780,8 +869,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void CompactExpand_Click(object sender, RoutedEventArgs e) => _app.SetCompact(false);
 
-    private void CompactRotate_Click(object sender, RoutedEventArgs e) => _app.SetCompactOrientation(
-        _floatOrientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
+    private void Rotate_Click(object sender, RoutedEventArgs e) => _app.SetOrientation(
+        _orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
 
     // ---------------------------------------------------------------- buttons
 
@@ -960,9 +1049,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _menuCompact = new MenuItem { Header = "Compact mode", IsCheckable = true };
         _menuCompact.Click += (_, _) => _app.SetCompact(!_compactPinned);
 
-        _menuRotate = new MenuItem { Header = "Compact: vertical / horizontal" };
-        _menuRotate.Click += (_, _) => _app.SetCompactOrientation(
-            _floatOrientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
+        _menuRotate = new MenuItem { Header = "Vertical / horizontal layout" };
+        _menuRotate.Click += (_, _) => _app.SetOrientation(
+            _orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
 
         // At screen edges: Stay / Hide / Compact (segmented, like Style).
         var edgeSegments = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
@@ -1094,7 +1183,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (_menuTop is not null) _menuTop.IsChecked = Topmost;
             if (_menuCompact is not null) _menuCompact.IsChecked = _compactPinned;
             if (_menuRotate is not null)
-                _menuRotate.Visibility = _compact && _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
+                _menuRotate.Visibility = !_compact || _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
             if (_menuStartup is not null) _menuStartup.IsChecked = StartupService.IsEnabled();
             foreach (var (button, mode) in edgeButtons)
                 button.Tag = mode == _edgeMode ? "selected" : null;

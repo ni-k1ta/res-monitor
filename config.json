@@ -19,7 +19,9 @@
     // At screen edges: "off" | "hide" (rail, left/right) | "compact" (strip of values, any edge).
     // Overrides autoHide; also switchable from the header button / right-click menu → At edges.
     // "edgeMode": "compact",
-    // "compactOrientation": "vertical",  // compact layout away from edges (rotate button switches it)
+    // Layout of the widget and the compact strip: "vertical" | "horizontal" (rotate button switches it).
+    // Collapsing at an edge switches it to the edge's orientation: left/right → vertical, top/bottom → horizontal.
+    // "orientation": "vertical",
     "compactExpandDelayMs": 250,  // edgeMode "compact": hover this long before the strip expands (0..5000, 0 = at once)
     "autoHideDelayMs": 1400,
     "accent": "system",    // "system" = Windows accent color, or a hex like "#7DD3FC"

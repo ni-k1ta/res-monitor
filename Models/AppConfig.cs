@@ -47,7 +47,13 @@ public sealed class WindowConfig
     /// </summary>
     public string? EdgeMode { get; set; }
 
-    /// <summary>Compact strip layout when not docked: "vertical" (default) or "horizontal".</summary>
+    /// <summary>
+    /// Layout of both the full widget and the compact strip: "vertical" (default) or "horizontal".
+    /// Collapsing at an edge switches it to the edge's orientation; the rotate button switches it too.
+    /// </summary>
+    public string? Orientation { get; set; }
+
+    /// <summary>Older name of <see cref="Orientation"/> (compact strip only); used when that is not set.</summary>
     public string? CompactOrientation { get; set; }
 
     /// <summary>
@@ -194,6 +200,9 @@ public sealed class WidgetState
     /// <summary>Compact mode switched on manually (header button / menu).</summary>
     public bool? Compact { get; set; }
 
-    /// <summary>vertical | horizontal: compact layout when not docked.</summary>
+    /// <summary>vertical | horizontal: layout of the widget and the compact strip.</summary>
+    public string? Orientation { get; set; }
+
+    /// <summary>Older builds: compact layout when not docked (read as <see cref="Orientation"/>).</summary>
     public string? CompactOrientation { get; set; }
 }
