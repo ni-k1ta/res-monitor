@@ -133,7 +133,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     /// <summary>Orientation of both the compact strip and the full widget.</summary>
     public Orientation LayoutOrientation => _orientation;
 
-    /// <summary>Compact strip at an edge: the edge dictates the orientation, so no rotate button there.</summary>
+    /// <summary>
+    /// Docked to an edge the edge dictates the orientation (it is applied when the widget collapses),
+    /// so rotating there would only make the widget jump and flip back: no rotate button / menu item.
+    /// </summary>
     public Visibility RotateVisibility => _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Horizontal full widget: width of one tile column (same as a tile in the vertical layout).</summary>
@@ -869,8 +872,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void CompactExpand_Click(object sender, RoutedEventArgs e) => _app.SetCompact(false);
 
-    private void Rotate_Click(object sender, RoutedEventArgs e) => _app.SetOrientation(
-        _orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
+    private void Rotate_Click(object sender, RoutedEventArgs e) => ToggleOrientation();
+
+    private void ToggleOrientation()
+    {
+        if (_dock != DockSide.None) return; // the edge decides (see RotateVisibility)
+        _app.SetOrientation(_orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
+    }
 
     // ---------------------------------------------------------------- buttons
 
@@ -1050,8 +1058,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _menuCompact.Click += (_, _) => _app.SetCompact(!_compactPinned);
 
         _menuRotate = new MenuItem { Header = "Vertical / horizontal layout" };
-        _menuRotate.Click += (_, _) => _app.SetOrientation(
-            _orientation == Orientation.Vertical ? Orientation.Horizontal : Orientation.Vertical);
+        _menuRotate.Click += (_, _) => ToggleOrientation();
 
         // At screen edges: Stay / Hide / Compact (segmented, like Style).
         var edgeSegments = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
@@ -1183,7 +1190,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (_menuTop is not null) _menuTop.IsChecked = Topmost;
             if (_menuCompact is not null) _menuCompact.IsChecked = _compactPinned;
             if (_menuRotate is not null)
-                _menuRotate.Visibility = !_compact || _dock == DockSide.None ? Visibility.Visible : Visibility.Collapsed;
+                _menuRotate.Visibility = RotateVisibility;
             if (_menuStartup is not null) _menuStartup.IsChecked = StartupService.IsEnabled();
             foreach (var (button, mode) in edgeButtons)
                 button.Tag = mode == _edgeMode ? "selected" : null;

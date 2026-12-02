@@ -365,7 +365,8 @@
                     <Button x:Name="AutoHideButton" Grid.Column="3" Style="{StaticResource IconButton}"
                             Content="&#xE90D;" ToolTip="At screen edges" Click="AutoHide_Click" />
                     <Button Grid.Column="4" Style="{StaticResource IconButton}"
-                            Content="&#xE7AD;" ToolTip="Vertical / horizontal layout" Click="Rotate_Click" />
+                            Content="&#xE7AD;" ToolTip="Vertical / horizontal layout" Click="Rotate_Click"
+                            Visibility="{Binding RotateVisibility}" />
                     <Button x:Name="CompactButton" Grid.Column="5" Style="{StaticResource IconButton}"
                             Content="&#xE73F;" ToolTip="Compact mode" Click="Compact_Click" />
                     <Button x:Name="PinButton" Grid.Column="6" Style="{StaticResource IconButton}"

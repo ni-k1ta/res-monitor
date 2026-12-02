@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1      # single-file build to d
 | `alwaysOnTop`, `snapToEdges` | Window behavior |
 | `edgeMode` | Behavior when docked: `off`, `hide` (rail), `compact` (strip). Defaults to `autoHide` |
 | `autoHideDelayMs`, `compactExpandDelayMs` | Hide / expand delays |
-| `orientation` | `vertical` or `horizontal` layout of the widget and the compact strip (older name: `compactOrientation`). Horizontal is the vertical layout transposed: groups side by side, `columns` becomes rows. When the widget collapses at an edge it takes the edge's orientation (left/right: vertical, top/bottom: horizontal) and expands in it; docking an expanded widget keeps its layout until it collapses |
+| `orientation` | `vertical` or `horizontal` layout of the widget and the compact strip (older name: `compactOrientation`). Horizontal is the vertical layout transposed: groups side by side, `columns` becomes rows. When the widget collapses at an edge it takes the edge's orientation (left/right: vertical, top/bottom: horizontal) and expands in it; docking an expanded widget keeps its layout until it collapses. The rotate button is hidden while the widget is docked |
 | `accent` | `system` or a hex color |
 | `backdrop`, `backgroundOpacity` | Background style and opacity |
 
