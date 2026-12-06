@@ -1,0 +1,59 @@
+ni-k1ta Freeware License 1.0
+
+Copyright (c) 2026 Nikita Ivanov (https://github.com/ni-k1ta)
+
+The Software is free to use. It is not open source: its source code is not published, and
+the right to publish the Software stays with the Licensor.
+
+1. Definitions
+
+"Software" means the app, its builds (APK and other files) published by the Licensor, and
+the documentation and images in this repository.
+"Licensor" means the copyright holder named above.
+"You" means the person or organization using the Software under this license.
+"Official sources" means the releases in this repository and the app stores where the
+Licensor publishes the Software.
+
+2. What you may do
+
+You may, free of charge:
+
+a) download the Software from the official sources, install it on any number of your
+   devices and use it for any purpose;
+b) share links to the official sources;
+c) write about the Software and show screenshots or videos of it in reviews, articles and
+   guides.
+
+3. What you may not do without written permission from the Licensor
+
+a) Publish or distribute the Software or its builds anywhere else: other websites, app
+   stores, file hosting, repositories or releases, for free or for money;
+b) change the Software, or publish changed versions of it under its own or any other name,
+   including versions with a different name or icon, removed or replaced links to support
+   the author, or added advertising;
+c) decompile, disassemble or otherwise reverse engineer the Software, except where the law
+   allows it regardless of this license;
+d) sell, rent or sublicense the Software;
+e) remove or change this license, the copyright notice or the links to support the author.
+
+4. Third-party components
+
+The Software includes third-party components (libraries, fonts, icons) covered by their own
+licenses, listed in the "licenses" folder. This license does not limit the rights those
+licenses give you for those components.
+
+5. Ending of the license
+
+If you break this license, your rights under it end automatically. They are restored if
+you stop the violation within 30 days after the Licensor tells you about it, unless you
+have broken this license before.
+
+6. No warranty
+
+The Software is provided "as is", without warranty of any kind, express or implied,
+including but not limited to the warranties of merchantability, fitness for a particular
+purpose and noninfringement. In no event shall the Licensor be liable for any claim,
+damages or other liability, whether in an action of contract, tort or otherwise, arising
+from, out of or in connection with the Software or the use or other dealings in it.
+
+To ask for permission, open an issue in this repository or contact the Licensor on GitHub.
